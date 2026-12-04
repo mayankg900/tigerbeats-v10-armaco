@@ -1,0 +1,34 @@
+name: Build Android APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Extract Source
+      run: |
+        # This checks if your file is a tar.gz or a zip and extracts it
+        if [ -f "TigerBeats.tar.gz" ]; then tar -xzf TigerBeats.tar.gz; fi
+        if [ -f "TigerBeats_MG_Armaco_V10.zip" ]; then unzip TigerBeats_MG_Armaco_V10.zip; fi
+        if [ -f "TigerBeats_MG_Armaco_V10.tar.gz" ]; then tar -xzf TigerBeats_MG_Armaco_V10.tar.gz; fi
+        
+        # Move files to the root directory for the build
+        mv TigerBeats_MG_Armaco_V10/* . 2>/dev/null || true
+        mv TigerBeats_MG_Armaco_V10/.* . 2>/dev/null || true
+        
+    - uses: actions/setup-java@v3
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+        
+    - name: Build with Gradle
+      run: |
+        chmod +x gradlew
+        ./gradlew assembleDebug
+        
+    - name: Upload APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-debug
+        path: app/build/outputs/apk/debug/app-debug.apk
