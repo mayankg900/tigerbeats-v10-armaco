@@ -8,16 +8,32 @@ jobs:
     
     - name: Extract Source
       run: |
-        # This checks if your file is a tar.gz or a zip and extracts it
-        if [ -f "TigerBeats.tar.gz" ]; then tar -xzf TigerBeats.tar.gz; fi
-        if [ -f "TigerBeats_MG_Armaco_V10.zip" ]; then unzip TigerBeats_MG_Armaco_V10.zip; fi
-        if [ -f "TigerBeats_MG_Armaco_V10.tar.gz" ]; then tar -xzf TigerBeats_MG_Armaco_V10.tar.gz; fi
+        echo "=== Files before extraction ==="
+        ls -la
         
-        # Move files to the root directory for the build
-        mv TigerBeats_MG_Armaco_V10/* . 2>/dev/null || true
-        mv TigerBeats_MG_Armaco_V10/.* . 2>/dev/null || true
+        # Extract any archives found automatically
+        for file in *.zip *.tar.gz *.tar *.tgz; do
+          if [ -f "$file" ]; then
+            echo "Extracting $file..."
+            if [[ "$file" == *.zip ]]; then unzip -q "$file"; else tar -xf "$file"; fi
+          fi
+        done
         
-    - uses: actions/setup-java@v3
+        # Find where gradlew is and move it to root
+        GRADLEW_PATH=$(find . -name "gradlew" -type f | head -n 1)
+        if [ -n "$GRADLEW_PATH" ]; then
+          GRADLEW_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Found gradlew in: $GRADLEW_DIR"
+          if [ "$GRADLEW_DIR" != "." ]; then
+            mv "$GRADLEW_DIR"/* .
+            mv "$GRADLEW_DIR"/.* . 2>/dev/null || true
+            rmdir "$GRADLEW_DIR" 2>/dev/null || true
+          fi
+        else
+          echo "ERROR: Could not find gradlew anywhere!"
+        fi
+        
+    - uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
         java-version: '21'
