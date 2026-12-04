@@ -8,7 +8,7 @@ jobs:
     
     - name: Extract Source
       run: |
-        # 1. Extract the zip/tar.gz
+        # 1. Extract the zip
         for file in *.zip *.tar.gz *.tar *.tgz; do
           if [ -f "$file" ]; then
             if [[ "$file" == *.zip ]]; then unzip -q "$file"; else tar -xf "$file"; fi
@@ -19,22 +19,34 @@ jobs:
         mv TigerBeats_MG_Armaco_V10/* . 2>/dev/null || true
         mv TigerBeats_MG_Armaco_V10/.* . 2>/dev/null || true
         
-        # 3. AUTO-FIX THE FFMPEG ERROR
-        echo "Patching ffmpeg dependency..."
-        find . -name "build.gradle" -exec sed -i 's|com.arthenica:ffmpeg-kit-full-gpl:[^"'\'']*|dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:8.1.7|g' {} +
+        # 3. Patch the dead FFmpeg dependency directly in the app's build.gradle
+        sed -i 's|com.arthenica:ffmpeg-kit-full-gpl:6.0-2|dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:8.1.7|g' app/build.gradle
         
+        # 4. FORCE Gradle 8.4 (Fixes the AGP 8.2.2 crash)
+        mkdir -p gradle/wrapper
+        cat <<EOF > gradle/wrapper/gradle-wrapper.properties
+        distributionBase=GRADLE_USER_HOME
+        distributionPath=wrapper/dists
+        distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
+        zipStoreBase=GRADLE_USER_HOME
+        zipStorePath=wrapper/dists
+        EOF
+        
+    # Your build.gradle requires Java 17!
     - uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
-        java-version: '21'
+        java-version: '17'
         
     - name: Build with Gradle
       run: |
         chmod +x gradlew
-        ./gradlew assembleDebug
+        # Build the specific flavor your project uses
+        ./gradlew :app:assembleFossDebug
         
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
-        name: app-debug
-        path: app/build/outputs/apk/debug/app-debug.apk
+        name: TigerBeats-APK
+        # Correct path for the fossDebug flavor
+        path: app/build/outputs/apk/foss/debug/*.apk
