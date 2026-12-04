@@ -6,33 +6,28 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     
-    - name: Extract Source
+    - name: Extract and Patch Source
       run: |
-        # 1. Extract the zip
+        # 1. Extract
         for file in *.zip *.tar.gz *.tar *.tgz; do
           if [ -f "$file" ]; then
             if [[ "$file" == *.zip ]]; then unzip -q "$file"; else tar -xf "$file"; fi
           fi
         done
         
-        # 2. Move files to root
+        # 2. Move to root
         mv TigerBeats_MG_Armaco_V10/* . 2>/dev/null || true
         mv TigerBeats_MG_Armaco_V10/.* . 2>/dev/null || true
         
-        # 3. Patch the dead FFmpeg dependency directly in the app's build.gradle
+        # 3. Patch FFmpeg
         sed -i 's|com.arthenica:ffmpeg-kit-full-gpl:6.0-2|dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:8.1.7|g' app/build.gradle
         
-        # 4. FORCE Gradle 8.4 (Fixes the AGP 8.2.2 crash)
-        mkdir -p gradle/wrapper
-        cat <<EOF > gradle/wrapper/gradle-wrapper.properties
-        distributionBase=GRADLE_USER_HOME
-        distributionPath=wrapper/dists
-        distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
-        zipStoreBase=GRADLE_USER_HOME
-        zipStorePath=wrapper/dists
-        EOF
+        # 4. FORCE GRADLE 8.4 (Using find + sed so it always finds the file)
+        find . -name "gradle-wrapper.properties" -exec sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-bin.zip|g' {} +
         
-    # Your build.gradle requires Java 17!
+        # 5. Suppress the SDK 35 warning
+        echo "android.suppressUnsupportedCompileSdk=35" >> gradle.properties
+        
     - uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
@@ -41,12 +36,10 @@ jobs:
     - name: Build with Gradle
       run: |
         chmod +x gradlew
-        # Build the specific flavor your project uses
         ./gradlew :app:assembleFossDebug
         
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
         name: TigerBeats-APK
-        # Correct path for the fossDebug flavor
         path: app/build/outputs/apk/foss/debug/*.apk
